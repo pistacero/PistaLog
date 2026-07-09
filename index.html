@@ -1,0 +1,1103 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PistaLog</title>
+    
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Librerías CDN permitidas -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        /* ==========================================================================
+           1. VARIABLES GLOBALES Y DISEÑO BASE
+           ========================================================================== */
+        :root {
+            /* Paleta de colores */
+            --c-main: #606060;
+            --c-sec: #919192;
+            --c-accent: #FFD44B;
+            --c-accent-hover: #e5be40;
+            --c-bg: #FFFFFF;
+            --c-surface: #FAFAFA;
+            --c-border: #EFEFEF;
+            --c-danger: #ff4d4f;
+            
+            /* UI Settings */
+            --radius: 12px;
+            --radius-sm: 8px;
+            --shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
+            --shadow-hover: 0 6px 24px rgba(0, 0, 0, 0.08);
+            --transition: all 0.2s ease-in-out;
+            --sidebar-width: 260px;
+
+            /* Colores Valoración */
+            --val-muy-buena-bg: #e6f4ea; --val-muy-buena-c: #1e8e3e;
+            --val-buena-bg: #e8f0fe; --val-buena-c: #1a73e8;
+            --val-normal-bg: #f1f3f4; --val-normal-c: #5f6368;
+            --val-floja-bg: #fff0d4; --val-floja-c: #d97706;
+            --val-mala-bg: #fce8e6; --val-mala-c: #d93025;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', 'Segoe UI', sans-serif;
+        }
+
+        body {
+            background-color: var(--c-bg);
+            color: var(--c-main);
+            display: flex;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        h1, h2, h3, h4 { color: var(--c-main); font-weight: 600; }
+        p { color: var(--c-sec); line-height: 1.6; }
+        
+        /* ==========================================================================
+           2. UTILIDADES
+           ========================================================================== */
+        .hidden { display: none !important; }
+        .text-center { text-align: center; }
+        .mt-1 { margin-top: 1rem; } .mt-2 { margin-top: 2rem; }
+        .mb-1 { margin-bottom: 1rem; } .mb-2 { margin-bottom: 2rem; }
+        .flex { display: flex; }
+        .flex-col { display: flex; flex-direction: column; }
+        .gap-1 { gap: 1rem; } .gap-2 { gap: 2rem; }
+        .justify-between { justify-content: space-between; }
+        .items-center { align-items: center; }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+
+        /* ==========================================================================
+           3. BOTONES
+           ========================================================================== */
+        button, .btn {
+            background: var(--c-surface);
+            border: 1px solid var(--c-border);
+            color: var(--c-main);
+            padding: 0.75rem 1.25rem;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            font-weight: 500;
+            font-size: 0.9rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            transition: var(--transition);
+        }
+
+        button:hover, .btn:hover { background: var(--c-border); }
+
+        .btn-primary {
+            background: var(--c-accent);
+            color: #333;
+            border-color: var(--c-accent);
+            box-shadow: 0 4px 10px rgba(255, 212, 75, 0.3);
+        }
+        .btn-primary:hover {
+            background: var(--c-accent-hover);
+            border-color: var(--c-accent-hover);
+            box-shadow: 0 4px 12px rgba(255, 212, 75, 0.4);
+        }
+        .btn-danger { background: #fff; color: var(--c-danger); border-color: #ffd8d8; }
+        .btn-danger:hover { background: var(--c-danger); color: #fff; }
+
+        .btn-icon { padding: 0.6rem; }
+        
+        .btn-link {
+            background: none; border: none; color: var(--c-sec);
+            font-size: 0.85rem; font-weight: 500; padding: 0;
+            margin-top: 0.75rem; cursor: pointer; transition: var(--transition);
+        }
+        .btn-link:hover { color: var(--c-main); }
+
+        /* ==========================================================================
+           4. FORMULARIOS Y COMPONENTES VISUALES
+           ========================================================================== */
+        .form-group { margin-bottom: 1.5rem; display: flex; flex-direction: column; gap: 0.5rem; }
+        label { font-weight: 500; font-size: 0.9rem; color: var(--c-main); }
+        
+        input, select, textarea {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            border: 1px solid var(--c-border);
+            border-radius: var(--radius-sm);
+            background-color: var(--c-surface);
+            color: var(--c-main);
+            font-size: 0.95rem;
+            transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+            outline: none;
+        }
+        
+        input:focus, select:focus, textarea:focus {
+            border-color: var(--c-sec); background-color: var(--c-bg);
+            box-shadow: 0 0 0 3px rgba(145, 145, 146, 0.1);
+        }
+        
+        textarea { resize: none; overflow-y: hidden; min-height: 100px; }
+        textarea.short { min-height: 46px; height: 46px; }
+
+        .section-card {
+            background: var(--c-bg); border: 1px solid var(--c-border);
+            border-radius: var(--radius); padding: 2rem; margin-bottom: 2rem; box-shadow: var(--shadow);
+        }
+        
+        .section-title {
+            font-size: 1.15rem; margin-bottom: 1.5rem; padding-bottom: 0.5rem;
+            border-bottom: 1px solid var(--c-border); color: var(--c-main);
+        }
+
+        /* Bloque Cuantitativo/Cualitativo */
+        .activity-group { margin-bottom: 1.5rem; border-bottom: 1px dashed var(--c-border); padding-bottom: 1.5rem; }
+        .activity-group:last-child { border-bottom: none; padding-bottom: 0; margin-bottom: 0; }
+        .activity-title { font-weight: 600; font-size: 0.95rem; margin-bottom: 0.75rem; color: var(--c-main); }
+        .activity-row { display: flex; gap: 1rem; align-items: flex-start; }
+        .act-qty { width: 120px; flex-shrink: 0; }
+        .act-com { flex: 1; }
+        .act-label { display: block; font-size: 0.8rem; color: var(--c-sec); margin-bottom: 0.35rem; }
+
+        /* Cuadro de información y Valoración */
+        .info-box {
+            background-color: rgba(255, 212, 75, 0.15); border-left: 4px solid var(--c-accent);
+            padding: 1.5rem; border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+            margin-bottom: 1.5rem; color: var(--c-main); font-size: 0.9rem; line-height: 1.6;
+        }
+        .info-box strong { display: flex; align-items: center; gap: 0.5rem; font-size: 1rem; color: #222; }
+        .info-box ul, .info-box ol { margin-left: 1.5rem; margin-top: 0.5rem; margin-bottom: 1rem; }
+        .info-box li { margin-bottom: 0.35rem; }
+
+        #backup-details {
+            max-height: 0; opacity: 0; overflow: hidden;
+            transition: max-height 0.3s ease, opacity 0.3s ease, margin-top 0.3s ease;
+        }
+        #backup-details.show { max-height: 600px; opacity: 1; margin-top: 1rem; }
+
+        .val-selector { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+        .val-option { cursor: pointer; }
+        .val-option input { display: none; }
+        .val-option span {
+            padding: 0.75rem 1.25rem; border: 1px solid var(--c-border); border-radius: var(--radius-sm);
+            display: inline-block; transition: var(--transition); background: var(--c-surface);
+            color: var(--c-main); font-weight: 500; font-size: 0.95rem;
+        }
+        .val-option input:checked + span { background: var(--c-main); color: var(--c-bg); border-color: var(--c-main); }
+
+        /* Badges */
+        .badge { font-size: 0.75rem; padding: 0.35rem 0.75rem; border-radius: 20px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+        .badge-muy-buena { background: var(--val-muy-buena-bg); color: var(--val-muy-buena-c); }
+        .badge-buena { background: var(--val-buena-bg); color: var(--val-buena-c); }
+        .badge-normal { background: var(--val-normal-bg); color: var(--val-normal-c); }
+        .badge-floja { background: var(--val-floja-bg); color: var(--val-floja-c); }
+        .badge-mala { background: var(--val-mala-bg); color: var(--val-mala-c); }
+
+        /* ==========================================================================
+           5. SIDEBAR Y ESTRUCTURA PRINCIPAL
+           ========================================================================== */
+        #sidebar {
+            width: var(--sidebar-width); background: var(--c-surface); border-right: 1px solid var(--c-border);
+            padding: 2rem 1.5rem; display: flex; flex-direction: column; position: fixed;
+            height: 100vh; z-index: 50; transition: transform 0.3s ease;
+        }
+
+        .brand {
+            font-size: 1.4rem; font-weight: 700; margin-bottom: 2.5rem;
+            display: flex; align-items: center; gap: 0.75rem; color: var(--c-main); letter-spacing: -0.5px;
+        }
+        .brand svg { height: 32px; width: auto; flex-shrink: 0; }
+
+        .nav-menu { list-style: none; display: flex; flex-direction: column; gap: 0.5rem; }
+        .nav-item {
+            display: flex; align-items: center; gap: 0.75rem; padding: 0.8rem 1rem;
+            border-radius: var(--radius-sm); color: var(--c-sec); text-decoration: none;
+            cursor: pointer; transition: var(--transition); font-size: 0.95rem; font-weight: 500;
+        }
+        .nav-item:hover { background: var(--c-border); color: var(--c-main); }
+        .nav-item.active:not(.nav-btn-primary) { background: var(--c-border); color: var(--c-main); font-weight: 600; }
+
+        .nav-btn-primary {
+            background-color: var(--c-accent) !important; color: var(--c-main) !important;
+            font-weight: 600 !important; margin-bottom: 1rem; box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+            border: 1px solid var(--c-accent) !important; transition: all 0.2s ease !important;
+        }
+        .nav-btn-primary:hover {
+            background-color: var(--c-accent-hover) !important; border-color: var(--c-accent-hover) !important;
+            box-shadow: 0 6px 16px rgba(255, 212, 75, 0.4) !important; transform: translateY(-2px);
+        }
+        .nav-btn-primary:active {
+            background-color: var(--c-main) !important; border-color: var(--c-main) !important;
+            color: #FFFFFF !important; transform: none !important; box-shadow: none !important;
+        }
+
+        #main-content { flex: 1; margin-left: var(--sidebar-width); padding: 3rem 4rem; max-width: 1200px; }
+        #mobile-menu-btn {
+            display: none; position: fixed; top: 1rem; left: 1rem; z-index: 100;
+            background: var(--c-surface); border: 1px solid var(--c-border);
+            border-radius: var(--radius-sm); padding: 0.5rem; cursor: pointer; box-shadow: var(--shadow);
+        }
+
+        /* ==========================================================================
+           6. HISTORIAL, DETALLES Y MODALS
+           ========================================================================== */
+        .meeting-list { display: flex; flex-direction: column; gap: 1.5rem; }
+        .meeting-card {
+            background: var(--c-bg); border: 1px solid var(--c-border); border-radius: var(--radius);
+            padding: 1.5rem 2rem; box-shadow: var(--shadow); display: flex;
+            justify-content: space-between; align-items: center; gap: 2rem; transition: var(--transition);
+        }
+        .meeting-card:hover { box-shadow: var(--shadow-hover); transform: translateY(-2px); }
+        .card-info { flex: 1; }
+        .card-actions { display: flex; gap: 0.5rem; flex-shrink: 0; }
+        .card-date { font-size: 1.35rem; font-weight: 700; color: var(--c-main); margin-bottom: 0.4rem; letter-spacing: -0.5px; }
+        
+        .pagination {
+            display: flex; justify-content: center; align-items: center; gap: 1.5rem;
+            margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--c-border);
+        }
+        .pagination span { font-weight: 500; font-size: 0.95rem; color: var(--c-sec); }
+
+        /* Detalles Readonly */
+        .data-label { font-size: 0.8rem; color: var(--c-sec); margin-bottom: 0.25rem; text-transform: uppercase; letter-spacing: 0.5px; }
+        .data-value {
+            font-size: 0.95rem; color: var(--c-main); margin-bottom: 1.25rem; background: var(--c-surface);
+            padding: 0.75rem; border-radius: var(--radius-sm); border: 1px solid var(--c-border); white-space: pre-wrap;
+        }
+
+        /* Modals & Toast */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5);
+            z-index: 1000; display: flex; align-items: center; justify-content: center;
+            opacity: 0; pointer-events: none; transition: opacity 0.2s ease;
+        }
+        .modal-overlay.show { opacity: 1; pointer-events: auto; }
+        .modal-content {
+            background: var(--c-bg); border-radius: var(--radius); width: 100%; max-width: 400px;
+            padding: 2rem; box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            transform: translateY(20px); transition: transform 0.3s ease;
+        }
+        .modal-overlay.show .modal-content { transform: translateY(0); }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; border-bottom: 1px solid var(--c-border); padding-bottom: 1rem; }
+        
+        #toast {
+            position: fixed; bottom: 2rem; right: 2rem; background: var(--c-main); color: #fff;
+            padding: 1rem 1.5rem; border-radius: var(--radius-sm); box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            transform: translateY(100px); opacity: 0; transition: all 0.3s ease; z-index: 1100;
+            display: flex; align-items: center; gap: 0.5rem;
+        }
+        #toast.show { transform: translateY(0); opacity: 1; }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            :root { --sidebar-width: 0px; }
+            #sidebar { transform: translateX(-100%); width: 260px; }
+            #sidebar.open { transform: translateX(0); box-shadow: 0 0 0 100vw rgba(0,0,0,0.5); }
+            #main-content { margin-left: 0; padding: 4rem 1.5rem 2rem 1.5rem; }
+            #mobile-menu-btn { display: block; }
+            .grid-2 { grid-template-columns: 1fr; }
+            .meeting-card { flex-direction: column; align-items: flex-start; gap: 1rem; padding: 1.5rem; }
+            .card-actions { width: 100%; justify-content: space-between; }
+            .activity-row { flex-direction: column; gap: 0.5rem; }
+            .act-qty { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Botón Menú Móvil -->
+    <button id="mobile-menu-btn" onclick="toggleSidebar()"><i data-lucide="menu"></i></button>
+
+    <!-- Sidebar Navegación -->
+    <nav id="sidebar">
+        <div class="brand">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 481.52 735.47">
+                <path fill="#606060" d="M240.46,108.87c-94.54,0-131.59,42.14-131.59,150.72V521.44l82.34-40V417.29l141-68.48c33.94-17.79,40.45-33,40.45-58.44V259.59C372.65,151,335.61,108.87,240.46,108.87Zm49.77,177.57-99,48.09V266.61c0-70.22,11.5-91.29,49.86-91.29,37.66,0,49.16,21.07,49.16,91.29Z"/>
+                <path fill="#FFD44B" d="M290.23,391.49v77.37c0,70.22-11.5,91.38-49.16,91.38-38.36,0-49.86-1.52-49.86-58.79l-82.34,40v3.31c0,50,37,81.85,131.59,81.85,95.15,0,132.19-42.13,132.19-150.72V336.31c0,14.08-25.46,27.52-43.92,36.45C308.5,382.56,290.23,391.49,290.23,391.49Z"/>
+            </svg>
+            PistaLog
+        </div>
+        
+        <ul class="nav-menu">
+            <li class="nav-item nav-btn-primary" onclick="navTo('new-meeting')">
+                <i data-lucide="plus"></i> Nueva reunión
+            </li>
+            <li class="nav-item active" onclick="navTo('history')">
+                <i data-lucide="library"></i> Historial
+            </li>
+            <li class="nav-item" onclick="navTo('profile')">
+                <i data-lucide="user"></i> Perfil
+            </li>
+        </ul>
+    </nav>
+
+    <!-- Contenido Principal -->
+    <main id="main-content">
+
+        <!-- =======================================================
+             VISTA: PERFIL Y BACKUP
+             ======================================================= -->
+        <section id="view-profile" class="view-section hidden">
+            <h1 class="mb-2">Perfil del Empleado</h1>
+            
+            <div class="section-card">
+                <form id="profile-form" onsubmit="saveProfile(event)">
+                    <div class="grid-2">
+                        <div class="form-group"><label>Nombre</label><input type="text" id="prof-nombre" required></div>
+                        <div class="form-group"><label>Apellidos</label><input type="text" id="prof-apellidos" required></div>
+                        <div class="form-group"><label>Departamento</label><input type="text" id="prof-departamento"></div>
+                        <div class="form-group"><label>Cargo</label><input type="text" id="prof-cargo"></div>
+                    </div>
+                    <div class="flex justify-between mt-1 items-center">
+                        <p style="font-size: 0.8rem; color: var(--c-sec);">* Datos almacenados localmente.</p>
+                        <button type="submit" class="btn btn-primary" id="btn-save-profile">
+                            <i data-lucide="save"></i> <span>Guardar perfil</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="section-card mt-2">
+                <h2 class="section-title">Copia de Seguridad</h2>
+                <div class="info-box">
+                    <strong><i data-lucide="lock" style="width: 18px; height: 18px;"></i> Tus datos se almacenan únicamente en este navegador.</strong>
+                    <button type="button" class="btn-link" id="toggle-backup-btn" onclick="toggleBackupInfo()">Más información ▼</button>
+                    <div id="backup-details">
+                        <p class="mt-1">Toda la información (perfil y reuniones) se guarda localmente en tu navegador. Ningún dato viaja a servidores externos.</p>
+                        <p class="mt-1">Si cambias de ordenador, reinstalas o borras los datos del navegador, perderás toda la información si no dispones de una copia de seguridad.</p>
+                    </div>
+                </div>
+                <!-- Botones permanentemente visibles -->
+                <div class="flex gap-2">
+                    <button class="btn" onclick="exportBackup()"><i data-lucide="download"></i> Exportar copia</button>
+                    <label for="import-backup" class="btn" style="margin: 0; cursor: pointer;">
+                        <i data-lucide="upload"></i> Importar copia
+                        <input type="file" id="import-backup" accept=".json" class="hidden" onchange="importBackup(event)">
+                    </label>
+                </div>
+            </div>
+        </section>
+
+        <!-- =======================================================
+             VISTA: FORMULARIO DE REUNIÓN
+             ======================================================= -->
+        <section id="view-new-meeting" class="view-section hidden">
+            <h1 class="mb-2" id="meeting-form-title">Seguimiento semanal</h1>
+            
+            <form id="meeting-form" onsubmit="saveMeeting(event)">
+                <input type="hidden" id="meet-id">
+                
+                <div class="section-card">
+                    <h2 class="section-title" style="border: none; margin-bottom: 0;">Fecha de la reunión</h2>
+                    <div class="form-group" style="margin-bottom: 0; max-width: 300px;">
+                        <input type="date" id="meet-fecha" required>
+                    </div>
+                </div>
+
+                <div class="section-card">
+                    <h2 class="section-title">1. Valoración general de la semana</h2>
+                    <div class="form-group">
+                        <div class="val-selector">
+                            <label class="val-option"><input type="radio" name="meet-valoracion" value="Muy buena" required><span>Muy buena</span></label>
+                            <label class="val-option"><input type="radio" name="meet-valoracion" value="Buena"><span>Buena</span></label>
+                            <label class="val-option"><input type="radio" name="meet-valoracion" value="Normal"><span>Normal</span></label>
+                            <label class="val-option"><input type="radio" name="meet-valoracion" value="Floja"><span>Floja</span></label>
+                            <label class="val-option"><input type="radio" name="meet-valoracion" value="Mala"><span>Mala</span></label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="section-card">
+                    <h2 class="section-title">2. Comentario breve de la semana</h2>
+                    <div class="form-group">
+                        <textarea id="meet-comentario" class="auto-expand" placeholder="Escribe tu comentario"></textarea>
+                    </div>
+                </div>
+
+                <!-- Contenedor dinámico para Actividades -->
+                <div class="section-card">
+                    <h2 class="section-title">3. Actividad comercial realizada</h2>
+                    <div id="dynamic-activities-container"></div>
+                </div>
+
+                <div class="section-card">
+                    <h2 class="section-title">4. Comentarios para la reunión semanal</h2>
+                    <div class="form-group">
+                        <label>Temas que quiero comentar en la reunión</label>
+                        <textarea id="meet-temas" class="auto-expand" placeholder="Escribe tu comentario"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>Decisiones que necesito</label>
+                        <textarea id="meet-decisiones" class="auto-expand" placeholder="Escribe tu comentario"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>Incidencias, bloqueos o temas pendientes</label>
+                        <textarea id="meet-incidencias" class="auto-expand" placeholder="Escribe tu comentario"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>Apoyo que necesito del equipo técnico, administración o dirección</label>
+                        <textarea id="meet-apoyo" class="auto-expand" placeholder="Escribe tu comentario"></textarea>
+                    </div>
+                </div>
+
+                <div class="flex justify-between mb-2">
+                    <button type="button" class="btn" onclick="navTo('history')">Cancelar</button>
+                    <button type="submit" class="btn btn-primary" id="btn-save-meeting">
+                        <i data-lucide="save"></i> <span>Guardar reunión</span>
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <!-- =======================================================
+             VISTA: HISTORIAL (LISTA PAGINADA)
+             ======================================================= -->
+        <section id="view-history" class="view-section hidden">
+            <h1 class="mb-2">Historial</h1>
+            <div id="history-list-container" class="meeting-list"></div>
+            
+            <div id="history-pagination" class="pagination hidden">
+                <button class="btn" onclick="changePage(-1)"><i data-lucide="chevron-left"></i> Anterior</button>
+                <span id="page-indicator">Página 1 de 1</span>
+                <button class="btn" onclick="changePage(1)">Siguiente <i data-lucide="chevron-right"></i></button>
+            </div>
+            <div id="history-empty" class="text-center mt-2 hidden">
+                <p>No hay reuniones guardadas en PistaLog.</p>
+            </div>
+        </section>
+
+        <!-- =======================================================
+             VISTA: DETALLE DE REUNIÓN (READONLY)
+             ======================================================= -->
+        <section id="view-meeting-detail" class="view-section hidden">
+            <div class="flex justify-between items-center mb-2">
+                <button class="btn" onclick="navTo('history')"><i data-lucide="arrow-left"></i> Volver</button>
+                <button class="btn" onclick="openExportModal(currentMeetingId)"><i data-lucide="download"></i> Exportar</button>
+            </div>
+            <h1 class="mb-2" id="detail-date-title">Detalle de Reunión</h1>
+            <div id="detail-content"></div>
+        </section>
+    </main>
+
+    <!-- =======================================================
+         COMPONENTES FLOTANTES (MODALS / TOAST)
+         ======================================================= -->
+    <div class="modal-overlay" id="export-modal" onclick="closeExportModal(event)">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <h3>Exportar Informe</h3>
+                <button class="close-btn" onclick="closeExportModal(null, true)"><i data-lucide="x"></i></button>
+            </div>
+            <div class="flex flex-col gap-1">
+                <button class="btn" onclick="executeExport('pdf')"><i data-lucide="file-text"></i> Descargar PDF</button>
+                <button class="btn" onclick="executeExport('excel')"><i data-lucide="table"></i> Descargar Excel</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast">
+        <i data-lucide="check-circle" id="toast-icon"></i>
+        <span id="toast-msg">Mensaje</span>
+    </div>
+
+    <script>
+        /* ==========================================================================
+           1. ESTADO GLOBAL Y CONFIGURACIÓN CENTRALIZADA
+           ========================================================================== */
+        // Diccionario centralizado de actividades. Facilita escalabilidad.
+        const ACTIVITY_CONFIG = [
+            { key: 'llamadas', title: 'Llamadas realizadas' },
+            { key: 'correos', title: 'Correos enviados' },
+            { key: 'reuniones_clientes', title: 'Reuniones con clientes', legacyKey: 'reuniones' },
+            { key: 'reuniones_internas', title: 'Reuniones internas / técnicas' },
+            { key: 'presupuestos', title: 'Presupuestos enviados' },
+            { key: 'seguimientos', title: 'Seguimientos de presupuestos' },
+            { key: 'oportunidades', title: 'Nuevas oportunidades detectadas' },
+            { key: 'reactivados', title: 'Clientes reactivados' }
+        ];
+
+        const STORAGE_KEY = 'pistalog_data';
+        const ITEMS_PER_PAGE = 3;
+        
+        let appData = { profile: { nombre: '', apellidos: '', departamento: '', cargo: '' }, meetings: [] };
+        let currentPage = 1;
+        let currentMeetingId = null;
+        let modalExportMeetingId = null;
+
+        /* ==========================================================================
+           2. INICIALIZACIÓN Y HELPERS
+           ========================================================================== */
+        window.onload = () => {
+            lucide.createIcons();
+            loadData();
+            buildDynamicActivityFields();
+            navTo('history');
+        };
+
+        function loadData() {
+            const data = localStorage.getItem(STORAGE_KEY);
+            if (data) appData = JSON.parse(data);
+        }
+
+        function saveData() { 
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(appData)); 
+        }
+
+        function showToast(msg, isError = false) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').innerText = msg;
+            toast.style.backgroundColor = isError ? 'var(--c-danger)' : 'var(--c-main)';
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        // Sistema Auto-Expand robusto para textareas
+        function adjustTextareaHeight(field) {
+            field.style.height = 'auto'; 
+            field.style.height = field.scrollHeight + 'px';
+        }
+        document.addEventListener('input', e => {
+            if (e.target.tagName.toLowerCase() === 'textarea') adjustTextareaHeight(e.target);
+        });
+
+        /* ==========================================================================
+           3. GENERADORES DOM DINÁMICOS
+           ========================================================================== */
+        // Genera los campos del formulario dinámicamente según la configuración
+        function buildDynamicActivityFields() {
+            const container = document.getElementById('dynamic-activities-container');
+            const html = ACTIVITY_CONFIG.map(act => `
+                <div class="activity-group">
+                    <div class="activity-title">${act.title}</div>
+                    <div class="activity-row">
+                        <div class="act-qty">
+                            <span class="act-label">Cantidad</span>
+                            <input type="number" id="meet-qty-${act.key}" min="0" value="0">
+                        </div>
+                        <div class="act-com">
+                            <span class="act-label">Comentarios</span>
+                            <textarea id="meet-com-${act.key}" class="short auto-expand" placeholder="Escribe tu comentario"></textarea>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+            container.innerHTML = html;
+        }
+
+        /* ==========================================================================
+           4. NAVEGACIÓN (ROUTING)
+           ========================================================================== */
+        function toggleSidebar() { document.getElementById('sidebar').classList.toggle('open'); }
+
+        function navTo(view, dataId = null) {
+            if(window.innerWidth <= 768) document.getElementById('sidebar').classList.remove('open');
+            
+            // Ocultar todas las vistas y resetear items del menú
+            document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+            
+            // Gestionar la vista seleccionada
+            if (view === 'new-meeting') {
+                document.getElementById('view-new-meeting').classList.remove('hidden');
+                document.querySelector('.nav-item:nth-child(1)').classList.add('active');
+                setupMeetingForm(dataId);
+            }
+            else if (view === 'history') {
+                document.getElementById('view-history').classList.remove('hidden');
+                document.querySelector('.nav-item:nth-child(2)').classList.add('active');
+                renderHistoryList();
+            }
+            else if (view === 'profile') {
+                document.getElementById('view-profile').classList.remove('hidden');
+                document.querySelector('.nav-item:nth-child(3)').classList.add('active');
+                populateProfileForm();
+            }
+            else if (view === 'meeting-detail') {
+                document.getElementById('view-meeting-detail').classList.remove('hidden');
+                currentMeetingId = dataId;
+                renderMeetingDetail(dataId);
+            }
+            
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        /* ==========================================================================
+           5. LÓGICA DE NEGOCIO (PERFIL & REUNIONES)
+           ========================================================================== */
+        // --- Perfil ---
+        function populateProfileForm() {
+            const p = appData.profile;
+            document.getElementById('prof-nombre').value = p.nombre || '';
+            document.getElementById('prof-apellidos').value = p.apellidos || '';
+            document.getElementById('prof-departamento').value = p.departamento || '';
+            document.getElementById('prof-cargo').value = p.cargo || '';
+            
+            const hasData = p.nombre || p.apellidos || p.departamento || p.cargo;
+            const btnText = document.querySelector('#btn-save-profile span');
+            if (btnText) btnText.innerText = hasData ? 'Modificar perfil' : 'Guardar perfil';
+        }
+
+        function saveProfile(e) {
+            e.preventDefault();
+            appData.profile = {
+                nombre: document.getElementById('prof-nombre').value,
+                apellidos: document.getElementById('prof-apellidos').value,
+                departamento: document.getElementById('prof-departamento').value,
+                cargo: document.getElementById('prof-cargo').value
+            };
+            saveData();
+            showToast('Perfil guardado correctamente');
+            const btnText = document.querySelector('#btn-save-profile span');
+            if (btnText) btnText.innerText = 'Modificar perfil';
+        }
+
+        // --- Gestión de Formulario de Reunión ---
+        function setupMeetingForm(id) {
+            const form = document.getElementById('meeting-form');
+            form.reset();
+            document.getElementById('meet-id').value = id || '';
+            
+            const btnText = document.querySelector('#btn-save-meeting span');
+            const title = document.getElementById('meeting-form-title');
+            
+            if (id) { 
+                title.innerText = 'Editar reunión';
+                if (btnText) btnText.innerText = 'Modificar reunión';
+                populateMeetingForm(id);
+            } else { 
+                title.innerText = 'Seguimiento semanal';
+                if (btnText) btnText.innerText = 'Guardar reunión';
+                document.getElementById('meet-fecha').value = new Date().toISOString().split('T')[0];
+                setTimeout(() => document.querySelectorAll('textarea').forEach(ta => adjustTextareaHeight(ta)), 0);
+            }
+        }
+
+        function populateMeetingForm(id) {
+            const meet = appData.meetings.find(m => m.id === id);
+            if (!meet) return;
+
+            document.getElementById('meet-fecha').value = meet.fecha;
+            
+            const valRadios = document.querySelectorAll('input[name="meet-valoracion"]');
+            valRadios.forEach(radio => radio.checked = (radio.value === meet.valoracion));
+            
+            document.getElementById('meet-comentario').value = meet.comentario || '';
+            
+            // Poblar métricas comerciales de forma dinámica con adaptador Legacy
+            const act = meet.actividad || {};
+            ACTIVITY_CONFIG.forEach(cfg => {
+                const val = act[cfg.key] || act[cfg.legacyKey];
+                let qty = 0, com = '';
+                
+                if (typeof val === 'boolean') { qty = val ? 1 : 0; } 
+                else if (val) { qty = val.qty || 0; com = val.com || ''; }
+                
+                document.getElementById(`meet-qty-${cfg.key}`).value = qty;
+                document.getElementById(`meet-com-${cfg.key}`).value = com;
+            });
+            
+            document.getElementById('meet-temas').value = meet.temas || '';
+            document.getElementById('meet-decisiones').value = meet.decisiones || '';
+            document.getElementById('meet-incidencias').value = meet.incidencias || meet.bloqueos || '';
+            document.getElementById('meet-apoyo').value = meet.apoyo || meet.ayuda || '';
+            
+            setTimeout(() => document.querySelectorAll('textarea').forEach(ta => adjustTextareaHeight(ta)), 0);
+        }
+
+        function saveMeeting(e) {
+            e.preventDefault();
+            const idInput = document.getElementById('meet-id').value;
+            const isEdit = idInput !== '';
+            const id = isEdit ? idInput : Date.now().toString();
+
+            const valRadio = document.querySelector('input[name="meet-valoracion"]:checked');
+            
+            // Recoger métricas de actividad de forma dinámica
+            const actData = {};
+            ACTIVITY_CONFIG.forEach(cfg => {
+                actData[cfg.key] = {
+                    qty: parseInt(document.getElementById(`meet-qty-${cfg.key}`).value) || 0,
+                    com: document.getElementById(`meet-com-${cfg.key}`).value.trim()
+                };
+            });
+
+            const meetingData = {
+                id: id,
+                fecha: document.getElementById('meet-fecha').value,
+                valoracion: valRadio ? valRadio.value : 'Normal',
+                comentario: document.getElementById('meet-comentario').value,
+                actividad: actData,
+                temas: document.getElementById('meet-temas').value,
+                decisiones: document.getElementById('meet-decisiones').value,
+                incidencias: document.getElementById('meet-incidencias').value,
+                apoyo: document.getElementById('meet-apoyo').value
+            };
+
+            if (isEdit) {
+                const index = appData.meetings.findIndex(m => m.id === id);
+                if (index > -1) appData.meetings[index] = meetingData;
+            } else {
+                appData.meetings.push(meetingData);
+            }
+
+            saveData();
+            showToast(isEdit ? 'Reunión actualizada' : 'Reunión guardada');
+            currentPage = 1;
+            navTo('history');
+        }
+
+        function deleteMeeting(id) {
+            if (confirm('¿Estás seguro de que deseas eliminar esta reunión? Esta acción no se puede deshacer.')) {
+                appData.meetings = appData.meetings.filter(m => m.id !== id);
+                saveData();
+                showToast('Reunión eliminada');
+                
+                const totalPages = Math.ceil(appData.meetings.length / ITEMS_PER_PAGE);
+                if (currentPage > totalPages && currentPage > 1) currentPage--;
+                
+                renderHistoryList(); // Refrescar lista de inmediato
+            }
+        }
+
+        /* ==========================================================================
+           6. RENDERIZADO DE VISTAS DE LECTURA
+           ========================================================================== */
+        // --- Historial ---
+        function renderHistoryList() {
+            const container = document.getElementById('history-list-container');
+            const emptyState = document.getElementById('history-empty');
+            const pagination = document.getElementById('history-pagination');
+            
+            container.innerHTML = '';
+            
+            let list = [...appData.meetings].sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
+
+            if (list.length === 0) {
+                emptyState.classList.remove('hidden');
+                pagination.classList.add('hidden');
+                return;
+            } 
+            
+            emptyState.classList.add('hidden');
+            const totalPages = Math.ceil(list.length / ITEMS_PER_PAGE);
+            if (currentPage > totalPages) currentPage = totalPages;
+            
+            const pageItems = list.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
+            
+            // Uso de fragmento para mayor rendimiento DOM
+            const fragment = document.createDocumentFragment();
+            
+            pageItems.forEach(meet => {
+                const badgeClass = (meet.valoracion || 'normal').toLowerCase().replace(/\s+/g, '-');
+                const dateObj = new Date(meet.fecha);
+                const strDate = dateObj.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+                
+                const card = document.createElement('div');
+                card.className = 'meeting-card';
+                card.innerHTML = `
+                    <div class="card-info">
+                        <div class="card-date">${strDate.charAt(0).toUpperCase() + strDate.slice(1)}</div>
+                        <div class="card-meta"><span class="badge badge-${badgeClass}">${meet.valoracion || '-'}</span></div>
+                    </div>
+                    <div class="card-actions">
+                        <button class="btn btn-icon" title="Ver" onclick="navTo('meeting-detail', '${meet.id}')"><i data-lucide="eye"></i></button>
+                        <button class="btn btn-icon" title="Editar" onclick="navTo('new-meeting', '${meet.id}')"><i data-lucide="edit"></i></button>
+                        <button class="btn btn-icon" title="Exportar" onclick="openExportModal('${meet.id}')"><i data-lucide="download"></i></button>
+                        <button class="btn btn-icon btn-danger" title="Borrar" onclick="deleteMeeting('${meet.id}')"><i data-lucide="trash-2"></i></button>
+                    </div>
+                `;
+                fragment.appendChild(card);
+            });
+            
+            container.appendChild(fragment);
+
+            if (totalPages > 1) {
+                pagination.classList.remove('hidden');
+                document.getElementById('page-indicator').innerText = `Página ${currentPage} de ${totalPages}`;
+                pagination.children[0].disabled = currentPage === 1;
+                pagination.children[2].disabled = currentPage === totalPages;
+                pagination.children[0].style.opacity = currentPage === 1 ? '0.5' : '1';
+                pagination.children[2].style.opacity = currentPage === totalPages ? '0.5' : '1';
+            } else {
+                pagination.classList.add('hidden');
+            }
+            
+            lucide.createIcons();
+        }
+
+        function changePage(dir) {
+            const totalPages = Math.ceil(appData.meetings.length / ITEMS_PER_PAGE);
+            let newPage = currentPage + dir;
+            if (newPage >= 1 && newPage <= totalPages) {
+                currentPage = newPage;
+                renderHistoryList();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+        }
+
+        // --- Vista de Detalle ---
+        function renderMeetingDetail(id) {
+            const meet = appData.meetings.find(m => m.id === id);
+            if (!meet) return;
+            
+            const dateObj = new Date(meet.fecha);
+            const strDate = dateObj.toLocaleDateString('es-ES', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+            document.getElementById('detail-date-title').innerText = `Reunión del ${strDate}`;
+            
+            const p = appData.profile;
+            const badgeClass = (meet.valoracion || 'normal').toLowerCase().replace(/\s+/g, '-');
+            const act = meet.actividad || {};
+
+            // Construir Bloque de Actividades Dinámicamente
+            let activitiesHtml = '';
+            ACTIVITY_CONFIG.forEach(cfg => {
+                const val = act[cfg.key] || act[cfg.legacyKey];
+                let qty = 0, com = 'Sin comentarios.';
+                if (typeof val === 'boolean') { qty = val ? 1 : 0; }
+                else if (val) { qty = val.qty || 0; com = (val.com && val.com.trim() !== '') ? val.com : com; }
+                
+                activitiesHtml += `
+                    <div style="margin-bottom: 1rem; padding-bottom: 1rem; border-bottom: 1px dashed var(--c-border);">
+                        <div class="data-label" style="color:var(--c-main); font-weight:600; margin-bottom: 0.5rem;">
+                            ${cfg.title} <span style="font-weight:normal; color:var(--c-sec);">(Cantidad: ${qty})</span>
+                        </div>
+                        <div class="data-value" style="font-size:0.9rem; margin-bottom:0; background:none; border:none; padding:0;">${com}</div>
+                    </div>
+                `;
+            });
+
+            const html = `
+                <div class="section-card">
+                    <h2 class="section-title">Datos Generales</h2>
+                    <div class="grid-2">
+                        <div><div class="data-label">Empleado</div><div class="data-value">${p.nombre} ${p.apellidos}</div></div>
+                        <div><div class="data-label">Departamento / Cargo</div><div class="data-value">${p.departamento} - ${p.cargo}</div></div>
+                        <div><div class="data-label">Valoración general</div><div class="data-value"><span class="badge badge-${badgeClass}">${meet.valoracion}</span></div></div>
+                        <div style="grid-column: 1 / -1;"><div class="data-label">Comentario breve de la semana</div><div class="data-value">${meet.comentario || 'Sin comentarios'}</div></div>
+                    </div>
+                </div>
+                
+                <div class="section-card">
+                    <h2 class="section-title">Actividad Comercial</h2>
+                    ${activitiesHtml}
+                </div>
+                
+                <div class="section-card">
+                    <h2 class="section-title">Comentarios para la reunión</h2>
+                    <div class="data-label">Temas que quiero comentar</div><div class="data-value">${meet.temas || 'Sin comentarios'}</div>
+                    <div class="data-label">Decisiones que necesito</div><div class="data-value">${meet.decisiones || 'Sin comentarios'}</div>
+                    <div class="data-label">Incidencias, bloqueos o temas pendientes</div><div class="data-value">${meet.incidencias || meet.bloqueos || 'Sin comentarios'}</div>
+                    <div class="data-label">Apoyo que necesito</div><div class="data-value">${meet.apoyo || meet.ayuda || 'Sin comentarios'}</div>
+                </div>
+            `;
+            document.getElementById('detail-content').innerHTML = html;
+        }
+
+        /* ==========================================================================
+           7. SISTEMA DE EXPORTACIÓN (PDF / EXCEL)
+           ========================================================================== */
+        function openExportModal(id) {
+            modalExportMeetingId = id;
+            document.getElementById('export-modal').classList.add('show');
+        }
+
+        function closeExportModal(e, force = false) {
+            if (force || e.target === document.getElementById('export-modal')) {
+                document.getElementById('export-modal').classList.remove('show');
+                modalExportMeetingId = null;
+            }
+        }
+
+        function executeExport(type) {
+            const id = modalExportMeetingId || currentMeetingId;
+            closeExportModal(null, true);
+            exportMeeting(id, type);
+        }
+
+        function exportMeeting(id, type) {
+            const meet = appData.meetings.find(m => m.id === id);
+            if(!meet) return;
+
+            // Adaptador para estandarizar data (soporte legacy)
+            const getActData = (key, legacyKey) => {
+                const val = meet.actividad?.[key] || meet.actividad?.[legacyKey];
+                if (typeof val === 'boolean') return { qty: val ? 1 : 0, com: '' };
+                return val || { qty: 0, com: '' };
+            };
+
+            if (type === 'pdf') {
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF();
+                const prof = appData.profile;
+                
+                let y = 20; const left = 20; const right = 190; const contentWidth = 170;
+                const pageHeight = doc.internal.pageSize.height;
+
+                const checkPageBreak = (space = 10) => {
+                    if (y + space > pageHeight - 20) { doc.addPage(); y = 20; return true; }
+                    return false;
+                };
+
+                const drawSectionHeader = (title) => {
+                    checkPageBreak(18);
+                    doc.setFillColor(245, 245, 245); doc.rect(left, y, contentWidth, 8, 'F');
+                    doc.setFontSize(11); doc.setFont("helvetica", "bold"); doc.setTextColor(50, 50, 50);
+                    doc.text(title, left + 2, y + 5.5); y += 14;
+                };
+
+                const drawField = (label, text, emptyText = "Sin comentarios.") => {
+                    checkPageBreak(12);
+                    doc.setFontSize(10); doc.setFont("helvetica", "bold"); doc.setTextColor(60, 60, 60);
+                    doc.text(label, left, y); y += 5;
+
+                    doc.setFont("helvetica", "normal"); doc.setTextColor(80, 80, 80);
+                    const content = (text && text.trim() !== '') ? text : emptyText;
+                    const lines = doc.splitTextToSize(content, contentWidth);
+                    
+                    for (let line of lines) {
+                        checkPageBreak(6); doc.text(line, left, y); y += 5;
+                    }
+                    y += 3;
+                };
+
+                const drawActivityPdf = (label, valObj) => {
+                    checkPageBreak(14);
+                    const qty = valObj.qty || 0;
+                    const com = (valObj.com && valObj.com.trim() !== '') ? valObj.com.trim() : 'Sin comentarios.';
+                    
+                    doc.setFontSize(10); doc.setFont("helvetica", "bold"); doc.setTextColor(60, 60, 60);
+                    doc.text(label, left, y); y += 5;
+                    
+                    doc.setFont("helvetica", "normal"); doc.setTextColor(100, 100, 100);
+                    doc.text(`Cantidad: ${qty}`, left, y); y += 5;
+                    
+                    const lines = doc.splitTextToSize(`Comentarios: ${com}`, contentWidth);
+                    for (let line of lines) {
+                        checkPageBreak(6); doc.text(line, left, y); y += 5;
+                    }
+                    y += 3;
+                };
+
+                // Cabecera Principal PDF
+                doc.setFontSize(16); doc.setFont("helvetica", "bold"); doc.setTextColor(40, 40, 40);
+                doc.text("INFORME DE SEGUIMIENTO SEMANAL", left, y); y += 8;
+                
+                doc.setFontSize(10); doc.setFont("helvetica", "normal"); doc.setTextColor(100, 100, 100);
+                const strDate = new Date(meet.fecha).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+                doc.text(`Fecha de la reunión: ${strDate}`, left, y); y += 6;
+                doc.setDrawColor(200, 200, 200); doc.line(left, y, right, y); y += 8;
+
+                // Contenido PDF
+                drawSectionHeader("DATOS DEL EMPLEADO");
+                drawField("Nombre y apellidos:", `${prof.nombre} ${prof.apellidos}`.trim(), "No informado");
+                drawField("Departamento y Cargo:", `${prof.departamento || 'Sin Dpto.'} - ${prof.cargo || 'Sin Cargo'}`, "No informado");
+
+                drawSectionHeader("1. VALORACIÓN GENERAL DE LA SEMANA");
+                drawField("Valoración seleccionada:", meet.valoracion || "No especificada");
+                drawField("Comentario breve de la semana:", meet.comentario);
+
+                drawSectionHeader("2. ACTIVIDAD COMERCIAL REALIZADA");
+                ACTIVITY_CONFIG.forEach(cfg => {
+                    drawActivityPdf(cfg.title, getActData(cfg.key, cfg.legacyKey));
+                });
+
+                drawSectionHeader("3. COMENTARIOS PARA LA REUNIÓN");
+                drawField("Temas que quiero comentar en la reunión:", meet.temas);
+                drawField("Decisiones que necesito:", meet.decisiones);
+                drawField("Incidencias, bloqueos o temas pendientes:", meet.incidencias || meet.bloqueos);
+                drawField("Apoyo que necesito del equipo técnico, administración o dirección:", meet.apoyo || meet.ayuda);
+
+                // Pie de página (Paginación)
+                const pageCount = doc.internal.getNumberOfPages();
+                for(let i = 1; i <= pageCount; i++) {
+                    doc.setPage(i); doc.setFontSize(8); doc.setTextColor(150, 150, 150);
+                    doc.text(`PistaLog - Generado el ${new Date().toLocaleDateString('es-ES')}`, left, pageHeight - 10);
+                    doc.text(`Página ${i} de ${pageCount}`, right, pageHeight - 10, { align: 'right' });
+                }
+
+                doc.save(`PistaLog_${meet.fecha}.pdf`);
+                showToast('PDF generado correctamente');
+            } 
+            else if (type === 'excel') {
+                const row = {
+                    Fecha: meet.fecha, 
+                    Valoración: meet.valoracion || '-', 
+                    Comentario: meet.comentario || 'Sin comentarios.'
+                };
+
+                // Asignar actividades dinámicamente al objeto Excel
+                ACTIVITY_CONFIG.forEach(cfg => {
+                    const data = getActData(cfg.key, cfg.legacyKey);
+                    const com = (data.com && data.com.trim() !== '') ? data.com : 'Sin comentarios.';
+                    row[cfg.title] = `Cantidad: ${data.qty}\nComentarios: ${com}`;
+                });
+
+                row['Temas'] = meet.temas || 'Sin comentarios.';
+                row['Decisiones'] = meet.decisiones || 'Sin comentarios.';
+                row['Incidencias'] = meet.incidencias || meet.bloqueos || 'Sin comentarios.';
+                row['Apoyo'] = meet.apoyo || meet.ayuda || 'Sin comentarios.';
+
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([row]), "Reunión");
+                XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([appData.profile]), "Perfil");
+                XLSX.writeFile(wb, `PistaLog_${meet.fecha}.xlsx`);
+                showToast('Excel generado correctamente');
+            }
+        }
+
+        /* ==========================================================================
+           8. COPIAS DE SEGURIDAD (BACKUPS)
+           ========================================================================== */
+        function toggleBackupInfo() {
+            const details = document.getElementById('backup-details');
+            const btn = document.getElementById('toggle-backup-btn');
+            if (details.classList.contains('show')) {
+                details.classList.remove('show'); btn.innerText = 'Más información ▼';
+            } else {
+                details.classList.add('show'); btn.innerText = 'Ocultar información ▲';
+            }
+        }
+
+        function exportBackup() {
+            const blob = new Blob([JSON.stringify(appData, null, 2)], {type: "application/json"});
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = `Backup_PistaLog_${new Date().toISOString().split('T')[0]}.json`; a.click();
+            URL.revokeObjectURL(url);
+            showToast('Copia de seguridad exportada');
+        }
+
+        function importBackup(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            if(!confirm('⚠️ ATENCIÓN: Esta acción sobrescribirá todos tus datos actuales. ¿Estás seguro de continuar?')) {
+                event.target.value = ''; return;
+            }
+            const reader = new FileReader();
+            reader.onload = e => {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    if (imported.profile && imported.meetings) {
+                        appData = imported;
+                        saveData();
+                        showToast('Datos restaurados correctamente');
+                        currentPage = 1;
+                        setTimeout(() => navTo('history'), 1000);
+                    } else throw new Error();
+                } catch (err) { showToast('Error: El archivo no es válido', true); }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+    </script>
+</body>
+</html>
