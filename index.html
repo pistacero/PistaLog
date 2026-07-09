@@ -160,10 +160,18 @@
         }
 
         /* Bloque Cuantitativo/Cualitativo */
-        .activity-group { margin-bottom: 1.5rem; border-bottom: 1px dashed var(--c-border); padding-bottom: 1.5rem; }
-        .activity-group:last-child { border-bottom: none; padding-bottom: 0; margin-bottom: 0; }
-        .activity-title { font-weight: 600; font-size: 0.95rem; margin-bottom: 0.75rem; color: var(--c-main); }
-        .activity-row { display: flex; gap: 1rem; align-items: flex-start; }
+        .activity-item { margin-bottom: 1rem; border-bottom: 1px dashed var(--c-border); padding-bottom: 1rem; }
+        .activity-item:last-child { border-bottom: none; padding-bottom: 0; margin-bottom: 0; }
+        
+        .activity-header { display: flex; align-items: center; gap: 0.75rem; cursor: pointer; user-select: none; margin-bottom: 0; }
+        .activity-header input[type="checkbox"] { width: 1.25rem; height: 1.25rem; cursor: pointer; accent-color: var(--c-main); flex-shrink: 0; padding: 0; margin: 0; }
+        .activity-header span { font-weight: 600; font-size: 0.95rem; color: var(--c-main); }
+        
+        .activity-details { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.3s ease; }
+        .activity-details.show { grid-template-rows: 1fr; }
+        .activity-details-inner { overflow: hidden; padding-left: 2rem; }
+        
+        .activity-row { display: flex; gap: 1rem; align-items: flex-start; padding-top: 1rem; }
         .act-qty { width: 120px; flex-shrink: 0; }
         .act-com { flex: 1; }
         .act-label { display: block; font-size: 0.8rem; color: var(--c-sec); margin-bottom: 0.35rem; }
@@ -554,6 +562,24 @@
             if (e.target.tagName.toLowerCase() === 'textarea') adjustTextareaHeight(e.target);
         });
 
+        // Helper para normalizar datos de actividad (soporte de compatibilidad)
+        function getActState(meet, key, legacyKey) {
+            const val = meet.actividad?.[key] || meet.actividad?.[legacyKey];
+            if (!val) return { checked: false, qty: 0, com: '' };
+            if (typeof val === 'boolean') return { checked: val, qty: val ? 1 : 0, com: '' };
+            const hasData = (val.qty > 0 || (val.com && val.com.trim() !== ''));
+            const isChecked = val.checked !== undefined ? val.checked : hasData;
+            return { checked: isChecked, qty: val.qty || 0, com: val.com || '' };
+        }
+
+        // Toggling visual del checkbox
+        window.toggleActivity = function(key) {
+            const chk = document.getElementById(`meet-chk-${key}`);
+            const details = document.getElementById(`details-${key}`);
+            if (chk && chk.checked) details.classList.add('show');
+            else if (details) details.classList.remove('show');
+        };
+
         /* ==========================================================================
            3. GENERADORES DOM DINÁMICOS
            ========================================================================== */
@@ -561,16 +587,23 @@
         function buildDynamicActivityFields() {
             const container = document.getElementById('dynamic-activities-container');
             const html = ACTIVITY_CONFIG.map(act => `
-                <div class="activity-group">
-                    <div class="activity-title">${act.title}</div>
-                    <div class="activity-row">
-                        <div class="act-qty">
-                            <span class="act-label">Cantidad</span>
-                            <input type="number" id="meet-qty-${act.key}" min="0" value="0">
-                        </div>
-                        <div class="act-com">
-                            <span class="act-label">Comentarios</span>
-                            <textarea id="meet-com-${act.key}" class="short auto-expand" placeholder="Escribe tu comentario"></textarea>
+                <div class="activity-item">
+                    <label class="activity-header">
+                        <input type="checkbox" id="meet-chk-${act.key}" onchange="toggleActivity('${act.key}')">
+                        <span>${act.title}</span>
+                    </label>
+                    <div class="activity-details" id="details-${act.key}">
+                        <div class="activity-details-inner">
+                            <div class="activity-row">
+                                <div class="act-qty">
+                                    <span class="act-label">Cantidad</span>
+                                    <input type="number" id="meet-qty-${act.key}" min="0" value="0">
+                                </div>
+                                <div class="act-com">
+                                    <span class="act-label">Comentarios</span>
+                                    <textarea id="meet-com-${act.key}" class="short auto-expand" placeholder="Escribe tu comentario"></textarea>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -651,6 +684,12 @@
             form.reset();
             document.getElementById('meet-id').value = id || '';
             
+            // Cerrar todos los acordeones al inicio
+            ACTIVITY_CONFIG.forEach(cfg => {
+                const details = document.getElementById(`details-${cfg.key}`);
+                if (details) details.classList.remove('show');
+            });
+            
             const btnText = document.querySelector('#btn-save-meeting span');
             const title = document.getElementById('meeting-form-title');
             
@@ -677,17 +716,13 @@
             
             document.getElementById('meet-comentario').value = meet.comentario || '';
             
-            // Poblar métricas comerciales de forma dinámica con adaptador Legacy
-            const act = meet.actividad || {};
+            // Poblar métricas comerciales desplegando solo lo guardado
             ACTIVITY_CONFIG.forEach(cfg => {
-                const val = act[cfg.key] || act[cfg.legacyKey];
-                let qty = 0, com = '';
-                
-                if (typeof val === 'boolean') { qty = val ? 1 : 0; } 
-                else if (val) { qty = val.qty || 0; com = val.com || ''; }
-                
-                document.getElementById(`meet-qty-${cfg.key}`).value = qty;
-                document.getElementById(`meet-com-${cfg.key}`).value = com;
+                const state = getActState(meet, cfg.key, cfg.legacyKey);
+                document.getElementById(`meet-chk-${cfg.key}`).checked = state.checked;
+                document.getElementById(`meet-qty-${cfg.key}`).value = state.qty;
+                document.getElementById(`meet-com-${cfg.key}`).value = state.com;
+                toggleActivity(cfg.key);
             });
             
             document.getElementById('meet-temas').value = meet.temas || '';
@@ -706,12 +741,14 @@
 
             const valRadio = document.querySelector('input[name="meet-valoracion"]:checked');
             
-            // Recoger métricas de actividad de forma dinámica
+            // Recoger métricas de actividad de forma dinámica (Solo guarda si está marcada)
             const actData = {};
             ACTIVITY_CONFIG.forEach(cfg => {
+                const isChecked = document.getElementById(`meet-chk-${cfg.key}`).checked;
                 actData[cfg.key] = {
-                    qty: parseInt(document.getElementById(`meet-qty-${cfg.key}`).value) || 0,
-                    com: document.getElementById(`meet-com-${cfg.key}`).value.trim()
+                    checked: isChecked,
+                    qty: isChecked ? parseInt(document.getElementById(`meet-qty-${cfg.key}`).value) || 0 : 0,
+                    com: isChecked ? document.getElementById(`meet-com-${cfg.key}`).value.trim() : ''
                 };
             });
 
@@ -840,25 +877,28 @@
             
             const p = appData.profile;
             const badgeClass = (meet.valoracion || 'normal').toLowerCase().replace(/\s+/g, '-');
-            const act = meet.actividad || {};
 
             // Construir Bloque de Actividades Dinámicamente
             let activitiesHtml = '';
+            let hasAct = false;
             ACTIVITY_CONFIG.forEach(cfg => {
-                const val = act[cfg.key] || act[cfg.legacyKey];
-                let qty = 0, com = 'Sin comentarios.';
-                if (typeof val === 'boolean') { qty = val ? 1 : 0; }
-                else if (val) { qty = val.qty || 0; com = (val.com && val.com.trim() !== '') ? val.com : com; }
+                const state = getActState(meet, cfg.key, cfg.legacyKey);
+                if (!state.checked) return; // Ocultar si no está marcada
+                
+                hasAct = true;
+                const qtyText = state.qty ? `<span style="font-weight:normal; color:var(--c-sec);">(Cantidad: ${state.qty})</span>` : '';
+                const comText = (state.com && state.com.trim() !== '') ? state.com : 'Sin comentarios adicionales.';
                 
                 activitiesHtml += `
                     <div style="margin-bottom: 1rem; padding-bottom: 1rem; border-bottom: 1px dashed var(--c-border);">
-                        <div class="data-label" style="color:var(--c-main); font-weight:600; margin-bottom: 0.5rem;">
-                            ${cfg.title} <span style="font-weight:normal; color:var(--c-sec);">(Cantidad: ${qty})</span>
+                        <div class="data-label" style="color:var(--c-main); font-weight:600; margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem;">
+                            <i data-lucide="check-square" style="width:16px; height:16px; color:var(--c-accent-hover)"></i> ${cfg.title} ${qtyText}
                         </div>
-                        <div class="data-value" style="font-size:0.9rem; margin-bottom:0; background:none; border:none; padding:0;">${com}</div>
+                        <div class="data-value" style="font-size:0.9rem; margin-bottom:0; background:none; border:none; padding:0; padding-left: 1.5rem;">${comText}</div>
                     </div>
                 `;
             });
+            if (!hasAct) activitiesHtml = '<p style="color:var(--c-sec); font-size:0.95rem;">No se registraron actividades.</p>';
 
             const html = `
                 <div class="section-card">
@@ -893,13 +933,6 @@
         function exportMeeting(id) {
             const meet = appData.meetings.find(m => m.id === id);
             if(!meet) return;
-
-            // Adaptador para estandarizar data (soporte legacy)
-            const getActData = (key, legacyKey) => {
-                const val = meet.actividad?.[key] || meet.actividad?.[legacyKey];
-                if (typeof val === 'boolean') return { qty: val ? 1 : 0, com: '' };
-                return val || { qty: 0, com: '' };
-            };
 
             const { jsPDF } = window.jspdf;
             const doc = new jsPDF();
@@ -937,18 +970,18 @@
 
                 const drawActivityPdf = (label, valObj) => {
                     checkPageBreak(14);
-                    const qty = valObj.qty || 0;
+                    const qty = (valObj.qty !== '' && valObj.qty > 0) ? valObj.qty : 0;
                     const com = (valObj.com && valObj.com.trim() !== '') ? valObj.com.trim() : 'Sin comentarios.';
                     
                     doc.setFontSize(10); doc.setFont("helvetica", "bold"); doc.setTextColor(60, 60, 60);
-                    doc.text(label, left, y); y += 5;
+                    doc.text(`[X] ${label}`, left, y); y += 5;
                     
                     doc.setFont("helvetica", "normal"); doc.setTextColor(100, 100, 100);
-                    doc.text(`Cantidad: ${qty}`, left, y); y += 5;
+                    doc.text(`Cantidad: ${qty}`, left + 6, y); y += 5;
                     
-                    const lines = doc.splitTextToSize(`Comentarios: ${com}`, contentWidth);
+                    const lines = doc.splitTextToSize(`Comentarios: ${com}`, contentWidth - 6);
                     for (let line of lines) {
-                        checkPageBreak(6); doc.text(line, left, y); y += 5;
+                        checkPageBreak(6); doc.text(line, left + 6, y); y += 5;
                     }
                     y += 3;
                 };
@@ -972,9 +1005,17 @@
                 drawField("Comentario breve de la semana:", meet.comentario);
 
                 drawSectionHeader("2. ACTIVIDAD COMERCIAL REALIZADA");
+                let hasActivitiesExp = false;
                 ACTIVITY_CONFIG.forEach(cfg => {
-                    drawActivityPdf(cfg.title, getActData(cfg.key, cfg.legacyKey));
+                    const state = getActState(meet, cfg.key, cfg.legacyKey);
+                    if (state.checked) {
+                        hasActivitiesExp = true;
+                        drawActivityPdf(cfg.title, state);
+                    }
                 });
+                if (!hasActivitiesExp) {
+                    drawField("Actividades marcadas:", "No se registró actividad comercial en esta semana.", "");
+                }
 
                 drawSectionHeader("3. COMENTARIOS PARA LA REUNIÓN");
                 drawField("Temas que quiero comentar en la reunión:", meet.temas);
