@@ -240,7 +240,20 @@
             color: #FFFFFF !important; transform: none !important; box-shadow: none !important;
         }
 
-        #main-content { flex: 1; margin-left: var(--sidebar-width); padding: 3rem 4rem; max-width: 1200px; }
+        #main-content { 
+            flex: 1; 
+            margin-left: var(--sidebar-width); 
+            padding: 3rem 4rem; 
+            /* Se ha eliminado el max-width de aquí para permitir que ocupe todo el espacio */
+        }
+
+        /* Nuevo contenedor que centra el contenido de todas las pantallas */
+        .view-section {
+            width: 100%;
+            max-width: 960px; /* Ancho máximo ajustado para legibilidad (900-1000px) */
+            margin: 0 auto;   /* Centrado horizontal automático */
+        }
+
         #mobile-menu-btn {
             display: none; position: fixed; top: 1rem; left: 1rem; z-index: 100;
             background: var(--c-surface); border: 1px solid var(--c-border);
@@ -274,21 +287,7 @@
             padding: 0.75rem; border-radius: var(--radius-sm); border: 1px solid var(--c-border); white-space: pre-wrap;
         }
 
-        /* Modals & Toast */
-        .modal-overlay {
-            position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5);
-            z-index: 1000; display: flex; align-items: center; justify-content: center;
-            opacity: 0; pointer-events: none; transition: opacity 0.2s ease;
-        }
-        .modal-overlay.show { opacity: 1; pointer-events: auto; }
-        .modal-content {
-            background: var(--c-bg); border-radius: var(--radius); width: 100%; max-width: 400px;
-            padding: 2rem; box-shadow: 0 10px 40px rgba(0,0,0,0.2);
-            transform: translateY(20px); transition: transform 0.3s ease;
-        }
-        .modal-overlay.show .modal-content { transform: translateY(0); }
-        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; border-bottom: 1px solid var(--c-border); padding-bottom: 1rem; }
-        
+        /* Toast Component */
         #toast {
             position: fixed; bottom: 2rem; right: 2rem; background: var(--c-main); color: #fff;
             padding: 1rem 1.5rem; border-radius: var(--radius-sm); box-shadow: 0 10px 30px rgba(0,0,0,0.1);
@@ -481,7 +480,7 @@
         <section id="view-meeting-detail" class="view-section hidden">
             <div class="flex justify-between items-center mb-2">
                 <button class="btn" onclick="navTo('history')"><i data-lucide="arrow-left"></i> Volver</button>
-                <button class="btn" onclick="openExportModal(currentMeetingId)"><i data-lucide="download"></i> Exportar</button>
+                <button class="btn" onclick="exportMeeting(currentMeetingId)"><i data-lucide="download"></i> Exportar</button>
             </div>
             <h1 class="mb-2" id="detail-date-title">Detalle de Reunión</h1>
             <div id="detail-content"></div>
@@ -489,21 +488,8 @@
     </main>
 
     <!-- =======================================================
-         COMPONENTES FLOTANTES (MODALS / TOAST)
+         COMPONENTES FLOTANTES (TOAST)
          ======================================================= -->
-    <div class="modal-overlay" id="export-modal" onclick="closeExportModal(event)">
-        <div class="modal-content" onclick="event.stopPropagation()">
-            <div class="modal-header">
-                <h3>Exportar Informe</h3>
-                <button class="close-btn" onclick="closeExportModal(null, true)"><i data-lucide="x"></i></button>
-            </div>
-            <div class="flex flex-col gap-1">
-                <button class="btn" onclick="executeExport('pdf')"><i data-lucide="file-text"></i> Descargar PDF</button>
-                <button class="btn" onclick="executeExport('excel')"><i data-lucide="table"></i> Descargar Excel</button>
-            </div>
-        </div>
-    </div>
-
     <div id="toast">
         <i data-lucide="check-circle" id="toast-icon"></i>
         <span id="toast-msg">Mensaje</span>
@@ -531,7 +517,6 @@
         let appData = { profile: { nombre: '', apellidos: '', departamento: '', cargo: '' }, meetings: [] };
         let currentPage = 1;
         let currentMeetingId = null;
-        let modalExportMeetingId = null;
 
         /* ==========================================================================
            2. INICIALIZACIÓN Y HELPERS
@@ -811,7 +796,7 @@
                     <div class="card-actions">
                         <button class="btn btn-icon" title="Ver" onclick="navTo('meeting-detail', '${meet.id}')"><i data-lucide="eye"></i></button>
                         <button class="btn btn-icon" title="Editar" onclick="navTo('new-meeting', '${meet.id}')"><i data-lucide="edit"></i></button>
-                        <button class="btn btn-icon" title="Exportar" onclick="openExportModal('${meet.id}')"><i data-lucide="download"></i></button>
+                        <button class="btn btn-icon" title="Exportar a PDF" onclick="exportMeeting('${meet.id}')"><i data-lucide="download"></i></button>
                         <button class="btn btn-icon btn-danger" title="Borrar" onclick="deleteMeeting('${meet.id}')"><i data-lucide="trash-2"></i></button>
                     </div>
                 `;
@@ -903,27 +888,9 @@
         }
 
         /* ==========================================================================
-           7. SISTEMA DE EXPORTACIÓN (PDF / EXCEL)
+           7. SISTEMA DE EXPORTACIÓN (PDF)
            ========================================================================== */
-        function openExportModal(id) {
-            modalExportMeetingId = id;
-            document.getElementById('export-modal').classList.add('show');
-        }
-
-        function closeExportModal(e, force = false) {
-            if (force || e.target === document.getElementById('export-modal')) {
-                document.getElementById('export-modal').classList.remove('show');
-                modalExportMeetingId = null;
-            }
-        }
-
-        function executeExport(type) {
-            const id = modalExportMeetingId || currentMeetingId;
-            closeExportModal(null, true);
-            exportMeeting(id, type);
-        }
-
-        function exportMeeting(id, type) {
+        function exportMeeting(id) {
             const meet = appData.meetings.find(m => m.id === id);
             if(!meet) return;
 
@@ -934,15 +901,14 @@
                 return val || { qty: 0, com: '' };
             };
 
-            if (type === 'pdf') {
-                const { jsPDF } = window.jspdf;
-                const doc = new jsPDF();
-                const prof = appData.profile;
-                
-                let y = 20; const left = 20; const right = 190; const contentWidth = 170;
-                const pageHeight = doc.internal.pageSize.height;
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            const prof = appData.profile;
+            
+            let y = 20; const left = 20; const right = 190; const contentWidth = 170;
+            const pageHeight = doc.internal.pageSize.height;
 
-                const checkPageBreak = (space = 10) => {
+            const checkPageBreak = (space = 10) => {
                     if (y + space > pageHeight - 20) { doc.addPage(); y = 20; return true; }
                     return false;
                 };
@@ -1026,32 +992,6 @@
 
                 doc.save(`PistaLog_${meet.fecha}.pdf`);
                 showToast('PDF generado correctamente');
-            } 
-            else if (type === 'excel') {
-                const row = {
-                    Fecha: meet.fecha, 
-                    Valoración: meet.valoracion || '-', 
-                    Comentario: meet.comentario || 'Sin comentarios.'
-                };
-
-                // Asignar actividades dinámicamente al objeto Excel
-                ACTIVITY_CONFIG.forEach(cfg => {
-                    const data = getActData(cfg.key, cfg.legacyKey);
-                    const com = (data.com && data.com.trim() !== '') ? data.com : 'Sin comentarios.';
-                    row[cfg.title] = `Cantidad: ${data.qty}\nComentarios: ${com}`;
-                });
-
-                row['Temas'] = meet.temas || 'Sin comentarios.';
-                row['Decisiones'] = meet.decisiones || 'Sin comentarios.';
-                row['Incidencias'] = meet.incidencias || meet.bloqueos || 'Sin comentarios.';
-                row['Apoyo'] = meet.apoyo || meet.ayuda || 'Sin comentarios.';
-
-                const wb = XLSX.utils.book_new();
-                XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([row]), "Reunión");
-                XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([appData.profile]), "Perfil");
-                XLSX.writeFile(wb, `PistaLog_${meet.fecha}.xlsx`);
-                showToast('Excel generado correctamente');
-            }
         }
 
         /* ==========================================================================
